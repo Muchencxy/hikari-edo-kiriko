@@ -1,0 +1,32 @@
+.film { display:none }
+.cinema .film { display:block; height:620vh; height:620svh; margin-top:calc(-1 * var(--header-h)); background:#050607; color:#f5f4ee }
+.film-stage { position:sticky; top:0; height:100vh; height:100svh; overflow:hidden; isolation:isolate }
+.film-stage canvas { position:absolute; inset:0; width:100%; height:100%; background:center/cover no-repeat }
+.film-stage::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(#040506c4,transparent 19%,transparent 64%,#010203b8),linear-gradient(60deg,#040506a6,transparent 45%) }
+.in-film .site-header { --ink:#fff; --ink-2:#e4e3dd; --ink-3:#c2c0b8; --rule-strong:#ffffff77; --paper:#101214; color:white; background:linear-gradient(#05060786,transparent); border-color:transparent }
+.in-film .site-header button {color:inherit}
+.in-film .site-header button:hover {color:#e8d2a6;background:#101214}
+.film-caption,.film-controls { position:absolute; left:var(--pad-x); z-index:2 }
+.film-caption { bottom:14%; max-width:23rem; text-shadow:0 2px 22px #0009 }
+.film-caption h2 {font:500 clamp(3rem,5.6vw,6.4rem)/1.15 var(--font-display); letter-spacing:-.045em; margin:.12em 0 .26em }
+.film-caption p { font-size:clamp(.94rem,1.22vw,1.12rem); max-width:32ch; line-height:1.45; color:#e7e5de; margin:0 }
+.film-chapter,.film-controls {font-size:.71rem; text-transform:uppercase; letter-spacing:.17em; font-weight:600}
+.film-chapter { color:#e8d2a6 }
+.film-controls { right:var(--pad-x); bottom:4%; display:flex; gap:2.3vw; align-items:center }
+.film-controls a {color:inherit; text-decoration:none; padding:6px 0}
+.film-controls a:hover {text-decoration:underline}
+.film-track {flex:1; background:#ffffff45; height:1px}
+.film-track::before { content:""; display:block; background:white; height:100%; transform:scaleX(var(--progress,0)); transform-origin:left }
+@media(max-width:700px){
+ .film-caption {bottom:12%}
+ .film-caption h2 {font-size:2.65rem}
+ .film-caption p { font-size:.88rem }
+ .film-controls {font-size:.6rem;letter-spacing:.1em}
+}
+@media(max-height:560px){.film-caption p{display:none}.film-caption h2{font-size:2rem}}
+.cinema.still .film{height:100vh;height:100svh}
+.still .film-controls span,.still .film-track {display:none}
+.still .film-stage {background:#050607 url(poster.jpg) center/cover no-repeat}
+@media(max-aspect-ratio:4/5){.still .film-stage{background-image:url(portrait.jpg)}}
+.still canvas {display:none}
+.still .film-controls a {border-bottom:1px solid #fff8}
