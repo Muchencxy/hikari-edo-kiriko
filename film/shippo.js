@@ -1,4 +1,4 @@
-﻿import * as T from 'three';
+import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const root=document.documentElement, stage=document.querySelector('.film-stage');
@@ -47,16 +47,41 @@ async function showCup(){
       }`
   });
   scene.traverse(o=>{if(o.isMesh)o.material=glass});
-  let yaw=.28,pitch=.27,drag,frame;
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  const decayTime=.30; // Seconds per e-fold of angular speed.
+  let yaw=.28,pitch=.27,drag,frame=0;
+  let vx=0,vy=0,lastTime=0;
   function draw(){
-    frame=0;
     cup.rotation.set(pitch,yaw,0,'XYZ');
     renderer.render(cup,camera);
   }
-  function update(dx,dy){
+  function rotate(dx,dy){
     yaw+=dx;
     pitch=T.MathUtils.clamp(pitch+dy,-1.5,1.5);
-    if(!frame)frame=requestAnimationFrame(draw);
+    if(Math.abs(pitch)===1.5)vy=0;
+  }
+  function stop(){
+    vx=vy=0;
+  }
+  function schedule(){
+    if(!frame)frame=requestAnimationFrame(tick);
+  }
+  function tick(now){
+    frame=0;
+    if(reducedMotion.matches)stop();
+    // Integrate exponential drag exactly, even when frames are uneven.
+    const dt=(now-lastTime)/1000;
+    if(dt>0 && (vx||vy)){
+      const decay=Math.exp(-dt/decayTime);
+      const travel=decayTime*(1-decay);
+      rotate(vx*travel,vy*travel);
+      vx*=decay;
+      vy*=decay;
+      lastTime=now;
+      if(Math.hypot(vx,vy)<.02)stop();
+    }
+    draw();
+    if(vx||vy)schedule();
   }
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;
@@ -72,17 +97,37 @@ async function showCup(){
   canvas.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return;
     canvas.setPointerCapture(e.pointerId);
+    stop();
     drag=e;
   };
   canvas.onpointermove=e=>{
     if(drag?.pointerId!==e.pointerId)return;
-    update((e.clientX-drag.clientX)*.012,e.pointerType==='touch'?0:(e.clientY-drag.clientY)*.008);
+    const dx=(e.clientX-drag.clientX)*.012;
+    const dy=e.pointerType==='touch'?0:(e.clientY-drag.clientY)*.008;
+    if(!dx&&!dy)return;
+    // Smooth recent pointer velocity. A reversal should take effect immediately.
+    const dt=T.MathUtils.clamp((e.timeStamp-drag.timeStamp)/1000,.001,.1);
+    const weight=1-Math.exp(-dt/.055);
+    vx=T.MathUtils.lerp(vx*dx<0?0:vx,dx/dt,weight);
+    vy=T.MathUtils.lerp(vy*dy<0?0:vy,dy/dt,weight);
+    const scale=Math.max(1,Math.hypot(vx,vy)/5.5);
+    vx/=scale;
+    vy/=scale;
+    rotate(dx,dy);
     drag=e;
+    // Leave a short gap for the next pointer sample before coasting.
+    lastTime=performance.now()+24;
+    schedule();
   };
-  canvas.onlostpointercapture=()=>drag=null;
+  canvas.onpointercancel=e=>{
+    if(drag?.pointerId===e.pointerId)stop();
+  };
+  canvas.onlostpointercapture=e=>{
+    if(drag?.pointerId===e.pointerId)drag=null;
+  };
   canvas.onkeydown=e=>{
     const delta={ArrowLeft:[-.2,0],ArrowRight:[.2,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[e.key];
-    if(delta){e.preventDefault();update(...delta)}
+    if(delta){e.preventDefault();stop();rotate(...delta);schedule()}
   };
   hint.textContent='↔  Drag to rotate';
   stage.classList.add('ready');
