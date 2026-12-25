@@ -30,3 +30,21 @@
 @media(max-aspect-ratio:4/5){.still .film-stage{background-image:url(portrait.jpg)}}
 .still canvas {display:none}
 .still .film-controls a {border-bottom:1px solid #fff8}
+.cinema .film {height:100vh;height:100svh}
+.film-stage {background:radial-gradient(ellipse at 59% 46%,#3e4c5c,#101721 47%,#050709 82%)}
+.film-stage canvas {touch-action:pan-y pinch-zoom;cursor:grab;opacity:0}
+.ready canvas {opacity:1}
+.ready canvas:active {cursor:grabbing}
+.film-caption {pointer-events:none}
+@media(max-width:750px){
+ .film-stage {background:radial-gradient(ellipse at 50% 42%,#3e4c5c,#101721 47%,#050709 82%)}
+ .film-caption {bottom:11%}
+ .film-controls {font-size:clamp(8px,2.5vw,11px)}
+}
+.film-stage:not(.ready)::before {
+ content:"";position:absolute;inset:0;transform:translateX(9%);
+ background:url(shippo.png) center / contain no-repeat;
+}
+@media(max-width:750px){
+ .film-stage:not(.ready)::before {transform:translateY(-6.4%)}
+}
