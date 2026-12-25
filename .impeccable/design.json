@@ -1,0 +1,20 @@
+{
+    "title":  "Design System: HIKARI",
+    "schemaVersion":  2,
+    "generatedAt":  "2026-12-25T18:45:36.2923900Z",
+    "extensions":  {
+                       "typographyMeta":  {
+                                              "display":  {
+                                                              "displayName":  "Shippori Mincho",
+                                                              "purpose":  "Cover headline and product names."
+                                                          }
+                                          },
+                       "motion":  [
+                                      {
+                                          "name":  "ease-out",
+                                          "value":  "cubic-bezier(.19,1,.22,1)",
+                                          "purpose":  "Drawer and photo movement."
+                                      }
+                                  ]
+                   }
+}

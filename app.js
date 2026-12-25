@@ -11,10 +11,6 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const productsById = new Map(DATA.products.map((p) => [p.id, p]));
   const patternsById = new Map(DATA.patterns.map((p) => [p.id, p]));
-  const categoryLabel = new Map(DATA.categories.map((c) => [c.id, c.label]));
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-
   /* =====================================================================
      Pattern geometry — crisp SVG linework for the six cuts.
      Each function returns inner SVG markup on a 200 × 200 grid.
@@ -161,828 +157,228 @@
     return '<svg' + cls + ' viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' + fn() + '</svg>';
   }
 
-  /* =====================================================================
-     Hero: faceted caustics generated from Subaru's star-cut geometry
-     + featured piece + light parallax
-     ===================================================================== */
-  const SPECTRAL = ['#2BC4C9', '#E3B23C', '#D8435B'];
-  function facetPt(cx, cy, r, deg) {
-    const a = (deg * Math.PI) / 180;
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-  }
-  // One crisp, flat-faceted refraction fan: hard-edged wedges split into radial
-  // facet bands, each a solid spectral fill with its own alpha — no gradients.
-  function facetFan(o) {
-    const bands = o.bands || [[0, 0.28, 0.24], [0.28, 0.52, 0.38], [0.52, 0.78, 0.42], [0.78, 1, 0.22]];
-    let out = '';
-    o.angles.forEach((deg, i) => {
-      const col = o.colors[i % o.colors.length];
-      bands.forEach((b) => {
-        const ra = o.r0 + (o.r1 - o.r0) * b[0];
-        const rb = o.r0 + (o.r1 - o.r0) * b[1];
-        const sa = o.spreadIn + (o.spreadOut - o.spreadIn) * b[0];
-        const sb = o.spreadIn + (o.spreadOut - o.spreadIn) * b[1];
-        const p1 = facetPt(o.cx, o.cy, ra, deg - sa);
-        const p2 = facetPt(o.cx, o.cy, rb, deg - sb);
-        const p3 = facetPt(o.cx, o.cy, rb, deg + sb);
-        const p4 = facetPt(o.cx, o.cy, ra, deg + sa);
-        out += '<polygon points="' + pts([p1, p2, p3, p4]) + '" fill="' + col + '" opacity="' + b[2] + '"/>';
-      });
-      const e1 = facetPt(o.cx, o.cy, o.r0, deg - o.spreadIn);
-      const e2 = facetPt(o.cx, o.cy, o.r1, deg - o.spreadOut);
-      out += '<line x1="' + f(e1[0]) + '" y1="' + f(e1[1]) + '" x2="' + f(e2[0]) + '" y2="' + f(e2[1]) + '" stroke="' + col + '" stroke-width="1" opacity="0.7"/>';
-    });
-    return out;
-  }
-  function starOverlay(cx, cy, r, cxStroke, cyStroke) {
-    const tri = (offset) => {
-      const ps = [0, 1, 2].map((k) => facetPt(cx, cy, r, -90 + offset + k * 120));
-      return '<polygon points="' + pts(ps) + '" fill="none" stroke="' + (offset ? cyStroke : cxStroke) + '" stroke-width="1.2" opacity="0.55"/>';
-    };
-    return tri(0) + tri(60) + '<circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + f(r * 0.22) + '" fill="none" stroke="' + cyStroke + '" stroke-width="1" opacity="0.45"/>';
-  }
-  function buildHeroCaustics() {
-    const host = $('[data-hero-caustics]');
-    if (!host) return;
-    const cx = 1253;
-    const cy = 280;
-    const angles = [];
-    for (let i = 0; i < 9; i++) angles.push(98 + i * 6.2);
-    const fan = facetFan({
-      cx, cy, angles, colors: SPECTRAL,
-      r0: 52, r1: 1120, spreadIn: 3.2, spreadOut: 9.4,
-      bands: [[0, 0.24, 0.17], [0.24, 0.5, 0.29], [0.5, 0.78, 0.33], [0.78, 1, 0.17]],
-    });
-    const shards = [
-      [548, 792, 30, '#2BC4C9'], [664, 844, 22, '#E3B23C'], [792, 798, 34, '#D8435B'],
-      [918, 850, 20, '#2BC4C9'], [1022, 790, 26, '#E3B23C'], [1132, 858, 17, '#D8435B'],
-    ].map(([x, y, r, c]) => '<polygon points="' + pts([[x - r, y], [x, y - r * 0.62], [x + r, y], [x, y + r * 0.62]]) + '" fill="' + c + '" opacity="0.28"/>').join('');
-    host.innerHTML =
-      '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-      fan +
-      starOverlay(cx, cy, 128, '#E3B23C', '#2BC4C9') +
-      shards +
-      '</svg>';
-  }
-  // Crisp cut-derived caustic art for the dark grid note (no gradient smear).
-  function causticTileSVG() {
-    const angles = [];
-    for (let i = 0; i < 8; i++) angles.push(108 + i * 7.6);
-    const fan = facetFan({
-      cx: 344, cy: 26, angles, colors: ['#2BC4C9', '#E3B23C', '#D8435B'],
-      r0: 16, r1: 560, spreadIn: 2.2, spreadOut: 11,
-      bands: [[0, 0.3, 0.16], [0.3, 0.58, 0.26], [0.58, 0.84, 0.22], [0.84, 1, 0.1]],
-    });
-    return (
-      '<svg class="grid-note__art" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-      fan +
-      starOverlay(344, 26, 64, '#E3B23C', '#2BC4C9') +
-      '</svg>'
-    );
-  }
+  const arrow='<svg aria-hidden="true"><use href="#arrow"/></svg>';
+  const studioObserver=new IntersectionObserver(entries=>{
+    if(!entries.some(entry=>entry.isIntersecting))return;
+    studioObserver.disconnect();
+    const script=document.createElement('script');
+    script.src='film/shippo.min.js';
+    script.onerror=()=>$('.film-controls span').textContent='Shippo / Crystal';
+    document.head.append(script);
+  },{rootMargin:'450px'});
+  studioObserver.observe($('#studio'));
 
-  function renderFeatured() {
-    const host = $('[data-featured-buy]');
-    if (!host) return;
-    const p = DATA.products.find((x) => x.featured) || DATA.products[0];
-    host.innerHTML =
-      '<div class="featured">' +
-      '<div class="featured__line">' +
-      '<span class="featured__name">' + esc(p.name) + '</span>' +
-      '<span class="featured__pattern">' + esc(p.pattern) + ' · ' + esc(p.patternLong) + '</span>' +
-      '<span class="featured__price">' + money(p.price) + '</span>' +
-      '</div>' +
-      '<div class="featured__actions">' +
-      '<button class="btn btn--ink" type="button" data-add-to-cart="' + esc(p.id) + '">Add to cart</button>' +
-      '<a class="link-arrow" href="#collection">See the collection</a>' +
-      '</div>' +
-      '</div>';
-  }
-
-  function setupHeroLight() {
-    const hero = $('.hero');
-    if (!hero || reduceMotion.matches || !finePointer.matches) return;
-    let raf = null;
-    hero.addEventListener('pointermove', (e) => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = null;
-        const r = hero.getBoundingClientRect();
-        const nx = (e.clientX - r.left) / r.width - 0.5;
-        const ny = (e.clientY - r.top) / r.height - 0.5;
-        hero.style.setProperty('--shift-x', (nx * -8).toFixed(1) + 'px');
-        hero.style.setProperty('--shift-y', (ny * -6).toFixed(1) + 'px');
-        const beams = $('.hero__caustics svg', hero);
-        if (beams) beams.style.transform = 'translate3d(' + (nx * 10).toFixed(1) + 'px,' + (ny * 8).toFixed(1) + 'px,0)';
-      });
+  // Change the photograph and its destination together, only on request.
+  const slides=[
+    ['Edo Kiriko','江戸切子',$('.story p').textContent,'Shop the collection','all'],
+    ['Sake Glasses','酒器','A small pour brings the fine cuts of a sake cup into focus. Explore cups and carafes for the table.','Shop sake ware','sake'],
+    ['Flower Vases','花器','A single branch or a handful of stems. Discover cut crystal in shapes made for flowers.','Shop vases','vases']
+  ];
+  let slide=0;
+  function turn(step){
+    slide=(slide+step+slides.length)%slides.length;
+    const [title,jp,caption,label,category]=slides[slide];
+    $$('.photos img').forEach((img,i)=>{
+      img.classList.toggle('active',i===slide);
+      img.setAttribute('aria-hidden',i!==slide);
     });
-    hero.addEventListener('pointerleave', () => {
-      hero.style.setProperty('--shift-x', '0px');
-      hero.style.setProperty('--shift-y', '0px');
-      const beams = $('.hero__caustics svg', hero);
-      if (beams) beams.style.transform = 'translate3d(0,0,0)';
-    });
+    $('.story h1').textContent=title;
+    $('.origin span').textContent=jp;
+    $('.story p').textContent=caption;
+    $('.story a span').textContent=label;
+    $('.story a').dataset.category=category;
+    $('#number').textContent='0'+(slide+1);
+    $('.pager').style.setProperty('--offset',slide*100+'%');
   }
+  turn(0);
+  $('.prev').onclick=()=>turn(-1);
+  $('.next').onclick=()=>turn(1);
+  let start;
+  $('.cover').addEventListener('touchstart',e=>start=e.touches[0],{passive:true});
+  $('.cover').addEventListener('touchend',e=>{
+    const end=e.changedTouches[0],dx=end.clientX-start.clientX;
+    if(Math.abs(dx)>55&&Math.abs(dx)>2*Math.abs(end.clientY-start.clientY))turn(dx<0?1:-1);
+  });
 
-  /* =====================================================================
-     Pattern atlas + interactive light study
-     ===================================================================== */
-  let activePattern = 'asanoha';
-
-  // Simplified at-rest icon drawings: fewer, larger elements so each cut reads at 40px.
-  const ICON_MOTIFS = {
-    kikukiri() {
-      const cx = 100;
-      const cy = 100;
-      const pt = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-      const petal = (a, r0, r1, spread) => {
-        const p0 = pt(r0, a - spread);
-        const tip = pt(r1, a);
-        const p1 = pt(r0, a + spread);
-        const c1 = pt(r0 + (r1 - r0) * 0.58, a - spread * 0.72);
-        const c2 = pt(r0 + (r1 - r0) * 0.58, a + spread * 0.72);
-        return (
-          'M' + f(p0[0]) + ' ' + f(p0[1]) +
-          ' Q' + f(c1[0]) + ' ' + f(c1[1]) + ' ' + f(tip[0]) + ' ' + f(tip[1]) +
-          ' Q' + f(c2[0]) + ' ' + f(c2[1]) + ' ' + f(p1[0]) + ' ' + f(p1[1])
-        );
-      };
-      let out = '';
-      const N = 12;
-      for (let i = 0; i < N; i++) {
-        out += '<path d="' + petal((i * 2 * Math.PI) / N, 34, 96, (Math.PI / N) * 0.72) + '"/>';
-      }
-      for (let i = 0; i < N; i++) {
-        out += '<path d="' + petal(((i + 0.5) * 2 * Math.PI) / N, 18, 58, (Math.PI / N) * 0.62) + '"/>';
-      }
-      out += '<circle cx="100" cy="100" r="11"/>';
-      return out;
-    },
-    nanako() {
-      let out = '';
-      for (let row = 0; row < 5; row++) {
-        const y = 24 + row * 38;
-        const off = row & 1 ? 19 : 0;
-        for (let col = 0; col < 5; col++) {
-          const x = 18 + off + col * 38;
-          if (x > 194) continue;
-          out += '<circle cx="' + x + '" cy="' + y + '" r="7.2"/>';
-        }
-      }
-      return out;
-    },
+  const categories=DATA.categories;
+  const categoryLinks=categories.map(c=>`<a href="#collection" data-category="${c.id}">${esc(c.label)}</a>`).join('');
+  $('#shoplinks').innerHTML=categoryLinks;
+  $('#filters').innerHTML=categories.map(c=>`<button data-filter="${c.id}">${esc(c.label)}</button>`).join('');
+  const featured=['hanaguruma','sakura-nagare','temari-vase','chrysanthemum-sake'];
+  const ordered=[...featured.map(id=>productsById.get(id)),...DATA.products.filter(p=>!featured.includes(p.id))];
+  function piece(p){
+    return `<button class="piece" data-piece="${p.id}">
+      <span class="product-photo"><img src="${p.images[0]}" alt="" loading="lazy"></span>
+      <strong>${esc(p.name)}</strong><small>${money(p.price)}</small></button>`;
+  }
+  function collection(id,expanded=false){
+    const list=ordered.filter(p=>id==='all'||p.category===id);
+    const short=id==='all'&&!expanded;
+    $('#grid').innerHTML=(short?list.slice(0,4):list).map(piece).join('');
+    $('#more').hidden=!short;
+    $$('[data-filter]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.filter===id));
+  }
+  collection('all');
+  $('#more').onclick=()=>{
+    collection('all',true);
+    $$('.piece')[4].focus({preventScroll:true});
   };
-  function motifIcon(id) {
-    return ICON_MOTIFS[id] ? ICON_MOTIFS[id]() : MOTIFS[id]();
+  $('#filters').onclick=e=>{
+    if(e.target.dataset.filter)collection(e.target.dataset.filter,true);
+  };
+  const examples={asanoha:'asanoha-tumbler',kikukiri:'chrysanthemum-sake',nanako:'fish-scales-carafe',kagome:'drape-tumbler',yarai:'yarai-sake'};
+  $('#swatches').innerHTML=DATA.patterns.map(p=>`<button data-motif="${p.id}">${motifSVG(p.id)}${p.romaji}</button>`).join('');
+  function pattern(id){
+    const p=patternsById.get(id);
+    $$('[data-motif]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.motif===id));
+    $('#pattern').innerHTML=`<h3>${p.en}<span lang="ja">${p.jp}</span></h3><p>${esc(p.note)}</p>`+
+      (examples[id]?`<button class="textlink" data-piece="${examples[id]}">See on glass ${arrow}</button>`:'');
   }
+  pattern('asanoha');
+  $('#swatches').onclick=e=>{
+    const target=e.target.closest('button');
+    if(target)pattern(target.dataset.motif);
+  };
 
-  function setupPatterns() {
-    const stage = $('#light-stage');
-    if (!stage) return;
-    const art = $('[data-stage-art]', stage);
-    const rows = $$('.p-row');
-
-    const setPattern = (id, opts) => {
-      const pat = patternsById.get(id);
-      if (!pat) return;
-      activePattern = id;
-      const markup = MOTIFS[id]();
-      art.innerHTML =
-        '<div class="light-stack" style="position:absolute;inset:0">' +
-        '<svg class="light-layer light-layer--base" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' + markup + '</svg>' +
-        '<svg class="light-layer light-layer--chroma light-layer--aqua" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' + markup + '</svg>' +
-        '<svg class="light-layer light-layer--chroma light-layer--amber" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' + markup + '</svg>' +
-        '<svg class="light-layer light-layer--chroma light-layer--ruby" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' + markup + '</svg>' +
-        '</div>';
-      stage.dataset.pattern = id;
-      $('[data-stage-name]', stage).textContent = pat.romaji;
-      $('[data-stage-en]', stage).textContent = pat.en;
-      $('[data-stage-jp]', stage).textContent = pat.jp;
-      rows.forEach((row) => {
-        const on = row.dataset.patternBtn === id;
-        row.classList.toggle('is-active', on);
-        row.setAttribute('aria-pressed', on ? 'true' : 'false');
+  const drawer=$('#drawer'),content=$('#content');
+  function panel(name,title,html){
+    drawer.dataset.panel=name;
+    $('#panel-title').textContent=title;
+    content.innerHTML=html;
+    if(!drawer.open)drawer.showModal();
+    drawer.scrollTop=0;
+    $('#dismiss').focus({preventScroll:true});
+  }
+  $('#dismiss').onclick=()=>drawer.close();
+  drawer.onclick=e=>{
+    if(e.target===drawer&&e.clientX<drawer.getBoundingClientRect().left)drawer.close();
+  };
+  const shop=$('#shop');
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&shop.open){shop.open=false;$('summary',shop).focus()}
+  });
+  document.addEventListener('focusin',e=>{if(!shop.contains(e.target))shop.open=false});
+  document.addEventListener('click',e=>{
+    const target=e.target.closest('a,button');
+    if(!shop.contains(e.target)||target?.matches('a'))shop.open=false;
+    if(!target)return;
+    const {open,piece:id,category}=target.dataset;
+    if(target.matches('a[href^="#"]')&&drawer.open)drawer.close();
+    if(category)collection(category,true);
+    if(id)product(productsById.get(id));
+    if(open==='bag')bag();
+    if(open==='search')search();
+    if(open==='menu')panel('menu','Explore',categoryLinks+'<a href="#craft">The Craft</a><a href="#patterns">Patterns</a><a href="#studio">3D Studio</a><a href="#care">Care & service</a>');
+  });
+  function search(){
+    panel('search','Search',`<input type="search" aria-label="Search the collection" placeholder="Find a glass, colour or pattern" id="query">
+      <p role="status" id="matches"></p><div id="results"></div>`);
+    const query=$('#query');
+    query.oninput=()=>{
+      const terms=query.value.toLowerCase().trim().split(/\s+/);
+      const list=ordered.filter(p=>{
+        const text=[p.name,p.sku,p.pattern,p.patternLong,p.details.flat().join(' '),p.tagline].join(' ').toLowerCase();
+        return terms.every(t=>text.includes(t));
       });
-      if (opts && opts.focusStage && !opts.fromPointer) stage.focus({ preventScroll: true });
+      $('#matches').textContent=list.length?list.length+(list.length===1?' piece':' pieces'):'No matches. Try “sake”, “blue” or “vase”.';
+      $('#results').innerHTML=list.map(piece).join('');
     };
-
-    rows.forEach((row) => {
-      row.addEventListener('click', () => setPattern(row.dataset.patternBtn, { focusStage: false }));
-    });
-
-    // small motif icons
-    $$('.p-row__motif').forEach((el) => {
-      el.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">' + motifIcon(el.dataset.motif) + '</svg>';
-    });
-
-    // default state
-    setPattern(activePattern);
-
-    const moveLight = (clientX, clientY) => {
-      const r = stage.getBoundingClientRect();
-      const x = Math.min(94, Math.max(6, ((clientX - r.left) / r.width) * 100));
-      const y = Math.min(92, Math.max(8, ((clientY - r.top) / r.height) * 100));
-      stage.style.setProperty('--lx', x.toFixed(1) + '%');
-      stage.style.setProperty('--ly', y.toFixed(1) + '%');
+    query.oninput();
+    query.focus();
+  }
+  function quantity(n){
+    return `<div class="qty"><button aria-label="Decrease quantity" data-step="-1" ${n===1?'disabled':''}></button><output>${n}</output><button aria-label="Increase quantity" data-step="1" ${n>=99?'disabled':''}></button></div>`;
+  }
+  function product(p){
+    const thumbs=p.images.length>1?p.images.map((src,i)=>`<button data-photo="${i}" aria-label="View photo ${i+1}" aria-pressed="${!i}"><img src="${src}" alt=""></button>`).join(''):'';
+    panel('product',p.name,`
+      <div class="mainphoto"><img alt="${esc(p.name)}" src="${p.images[0]}"></div>
+      <div class="thumbs">${thumbs}</div>
+      <div class="row"><h3>${money(p.price)}</h3><small>USD &nbsp; / &nbsp; ${esc(p.sku)}</small></div>
+      <p>${esc(p.description)}</p>
+      <div class="purchase">${quantity(1)}<button id="add" class="primary">Add to bag ${arrow}</button></div>
+      <dl>${p.details.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <a href="#care" class="textlink">Care &amp; shipping</a>`);
+    let n=1;
+    $('.thumbs').onclick=e=>{
+      const btn=e.target.closest('button');
+      if(!btn)return;
+      $('.mainphoto img').src=p.images[btn.dataset.photo];
+      $$('.thumbs button').forEach(t=>t.setAttribute('aria-pressed',t===btn));
     };
-    stage.addEventListener('pointermove', (e) => moveLight(e.clientX, e.clientY));
-    stage.addEventListener('pointerdown', (e) => moveLight(e.clientX, e.clientY));
-
-    // keyboard: arrows move the light; Home resets
-    stage.addEventListener('keydown', (e) => {
-      const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'];
-      if (!keys.includes(e.key)) return;
-      e.preventDefault();
-      const r = stage.getBoundingClientRect();
-      let x = parseFloat(getComputedStyle(stage).getPropertyValue('--lx')) || 54;
-      let y = parseFloat(getComputedStyle(stage).getPropertyValue('--ly')) || 46;
-      // CSS percentages; step in % of stage
-      const step = e.shiftKey ? 12 : 6;
-      if (e.key === 'ArrowLeft') x -= step;
-      if (e.key === 'ArrowRight') x += step;
-      if (e.key === 'ArrowUp') y -= step;
-      if (e.key === 'ArrowDown') y += step;
-      if (e.key === 'Home') { x = 54; y = 46; }
-      x = Math.min(94, Math.max(6, x));
-      y = Math.min(92, Math.max(8, y));
-      stage.style.setProperty('--lx', x + '%');
-      stage.style.setProperty('--ly', y + '%');
-    });
-
-    // hero strip jump links select the cut too
-    $$('[data-pattern-jump]').forEach((a) => {
-      a.addEventListener('click', () => {
-        setPattern(a.dataset.patternJump);
-      });
-    });
+    $('.qty').onclick=e=>{
+      if(!e.target.dataset.step)return;
+      n+=Number(e.target.dataset.step);
+      $('output').textContent=n;
+      $('[data-step="-1"]').disabled=n<=1;
+      $('[data-step="1"]').disabled=n>=99;
+    };
+    $('#add').onclick=()=>{
+      cart.set(p.id,Math.min(99,(cart.get(p.id)||0)+n));
+      save();bag();
+    };
   }
 
-  /* =====================================================================
-     Collection grid + filters
-     ===================================================================== */
-  let currentFilter = 'all';
-
-  function cardHTML(p) {
-    const cat = categoryLabel.get(p.category) || '';
-    return (
-      '<article class="card" data-product="' + esc(p.id) + '">' +
-      '<button class="card__media" type="button" data-quickview="' + esc(p.id) + '" aria-label="View ' + esc(p.name) + '">' +
-      '<img src="' + esc(p.images[0]) + '" width="1300" height="1021" loading="lazy" decoding="async" alt="' + esc(p.name) + ' — ' + esc(p.patternLong) + ' in hand-cut Edo Kiriko crystal.">' +
-      '</button>' +
-      '<div class="card__body">' +
-      '<div class="card__meta"><span>' + esc(p.pattern) + '</span>' + (p.isNew ? '<span class="card__badge">New</span>' : '<span>' + esc(cat) + '</span>') + '</div>' +
-      '<h3 class="card__name"><button class="card__name-btn" type="button" data-quickview="' + esc(p.id) + '">' + esc(p.name) + '</button></h3>' +
-      '<p class="card__tag">' + esc(p.tagline) + '</p>' +
-      '<div class="card__foot">' +
-      '<span class="card__price">' + money(p.price) + ' <span class="card__jpy">¥' + p.priceJpy.toLocaleString('en-US') + '</span></span>' +
-      '<button class="card__add" type="button" data-add-to-cart="' + esc(p.id) + '">Add to cart</button>' +
-      '</div>' +
-      '</div>' +
-      '</article>'
-    );
-  }
-
-  function renderGrid() {
-    const grid = $('#product-grid');
-    if (!grid) return;
-    const items = DATA.products.filter((p) => currentFilter === 'all' || p.category === currentFilter);
-    const notes =
-      currentFilter === 'all'
-        ? '<a class="grid-note grid-note--dark" href="#patterns">' +
-          causticTileSVG() +
-          '<span class="grid-note__title">Find your cut.</span>' +
-          '<span class="grid-note__text">Six patterns, one moving light. See how a single cut bends colour across the glass.</span>' +
-          '<span class="grid-note__arrow">Move the light</span>' +
-          '</a>' +
-          '<a class="grid-note grid-note--light" href="#care">' +
-          '<span class="grid-note__title">Cut to be used.</span>' +
-          '<span class="grid-note__text">Hand-wash care, shipping and our breakage promise — everything for keeping crystal clear.</span>' +
-          '<span class="grid-note__arrow">Care &amp; shipping</span>' +
-          '</a>'
-        : '';
-    grid.innerHTML = items.map(cardHTML).join('') + notes;
-    const status = $('[data-grid-status]');
-    if (status) {
-      status.textContent =
-        currentFilter === 'all'
-          ? DATA.products.length + ' hand-cut pieces · made by Kagami Crystal, Tokyo'
-          : 'Showing ' + items.length + ' of ' + DATA.products.length + ' pieces · ' + categoryLabel.get(currentFilter);
+  const cart=new Map(),key='hikari-cart-v1';
+  try{
+    for(const item of JSON.parse(localStorage.getItem(key)||'[]')){
+      if(productsById.has(item.id)&&Number.isInteger(item.qty)&&item.qty>0)cart.set(item.id,Math.min(99,item.qty));
     }
-    $$('.chip[data-filter]').forEach((chip) => {
-      const on = chip.dataset.filter === currentFilter;
-      chip.classList.toggle('is-active', on);
-      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+  }catch{}
+  function save(){
+    const count=Array.from(cart.values()).reduce((a,b)=>a+b,0);
+    $('#count').textContent=count;
+    $('[data-open="bag"]').setAttribute('aria-label','Shopping bag, '+count+' items');
+    try{localStorage.setItem(key,JSON.stringify(Array.from(cart,([id,qty])=>({id,qty}))))}catch{}
   }
-
-  function setFilter(id) {
-    if (!categoryLabel.has(id)) return;
-    currentFilter = id;
-    renderGrid();
+  save();
+  const items=()=>Array.from(cart,([id,n])=>({p:productsById.get(id),n}));
+  const subtotal=()=>items().reduce((total,{p,n})=>total+p.price*n,0);
+  function total(){
+    return `<div class="row total"><span>Subtotal · USD</span><strong>${money(subtotal())}</strong></div>
+      <p>${subtotal()>=DATA.brand.freeShippingAt?'Complimentary express shipping included.':'Add '+money(DATA.brand.freeShippingAt-subtotal())+' for complimentary express shipping.'}</p>`;
   }
-
-  function setupFilters() {
-    $$('.chip[data-filter]').forEach((chip) => {
-      chip.addEventListener('click', () => setFilter(chip.dataset.filter));
-    });
-    $$('[data-filter-link]').forEach((link) => {
-      link.addEventListener('click', (e) => {
-        e.preventDefault();
-        setFilter(link.dataset.filterLink);
-        const collection = $('#collection');
-        if (collection) collection.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
-      });
-    });
-  }
-
-  /* =====================================================================
-     Toast
-     ===================================================================== */
-  let toastTimer = null;
-  function showToast(message, actionLabel, actionFn) {
-    const toast = $('[data-toast]');
-    if (!toast) return;
-    toast.innerHTML = '';
-    const span = document.createElement('span');
-    span.textContent = message;
-    toast.appendChild(span);
-    if (actionLabel && actionFn) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = actionLabel;
-      btn.addEventListener('click', () => {
-        actionFn();
-        hideToast();
-      });
-      toast.appendChild(btn);
-    }
-    toast.classList.add('is-visible');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, actionLabel ? 6000 : 3200);
-  }
-  function hideToast() {
-    const toast = $('[data-toast]');
-    if (toast) toast.classList.remove('is-visible');
-  }
-
-  /* =====================================================================
-     Cart
-     ===================================================================== */
-  const CART_KEY = 'hikari-cart-v1';
-  let cart = loadCart();
-
-  function loadCart() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
-      if (!Array.isArray(raw)) return [];
-      return raw
-        .filter((item) => item && productsById.has(item.id) && Number(item.qty) > 0)
-        .map((item) => ({ id: item.id, qty: Math.min(99, Math.max(1, Math.floor(Number(item.qty)))) }));
-    } catch (err) {
-      return [];
-    }
-  }
-  function saveCart() {
-    try {
-      localStorage.setItem(CART_KEY, JSON.stringify(cart));
-    } catch (err) {
-      /* storage can be unavailable; cart stays in memory */
-    }
-  }
-  function cartCount() {
-    return cart.reduce((n, i) => n + i.qty, 0);
-  }
-  function cartSubtotal() {
-    return cart.reduce((sum, i) => sum + productsById.get(i.id).price * i.qty, 0);
-  }
-  function addToCart(id, qty) {
-    const p = productsById.get(id);
-    if (!p) return;
-    const add = Math.max(1, Math.floor(qty || 1));
-    const found = cart.find((i) => i.id === id);
-    if (found) found.qty = Math.min(99, found.qty + add);
-    else cart.push({ id, qty: add });
-    saveCart();
-    syncCart();
-    showToast('Added — ' + p.name, 'View bag', openCart);
-  }
-  function setQty(id, qty) {
-    const found = cart.find((i) => i.id === id);
-    if (!found) return;
-    const n = Math.max(0, Math.min(99, Math.floor(qty)));
-    if (n === 0) cart = cart.filter((i) => i.id !== id);
-    else found.qty = n;
-    saveCart();
-    syncCart();
-  }
-
-  function cartItemHTML(item) {
-    const p = productsById.get(item.id);
-    if (!p) return '';
-    return (
-      '<div class="cart-item" data-cart-id="' + esc(p.id) + '">' +
-      '<div class="cart-item__img"><img src="' + esc(p.images[0]) + '" width="1300" height="1021" loading="lazy" alt=""></div>' +
-      '<div>' +
-      '<p class="cart-item__name">' + esc(p.name) + '</p>' +
-      '<p class="cart-item__meta">' + esc(p.pattern) + ' · ' + esc(p.patternLong) + '</p>' +
-      '<div class="qty" role="group" aria-label="Quantity for ' + esc(p.name) + '">' +
-      '<button type="button" data-qty-dec aria-label="Decrease quantity of ' + esc(p.name) + '">−</button>' +
-      '<span aria-live="polite">' + item.qty + '</span>' +
-      '<button type="button" data-qty-inc aria-label="Increase quantity of ' + esc(p.name) + '">+</button>' +
-      '</div>' +
-      '</div>' +
-      '<div class="cart-item__right">' +
-      '<span class="cart-item__price">' + money(p.price * item.qty) + '</span>' +
-      '<button class="cart-item__remove" type="button" data-remove-item>Remove</button>' +
-      '</div>' +
-      '</div>'
-    );
-  }
-
-  function syncCart() {
-    const count = cartCount();
-    const subtotal = cartSubtotal();
-    const threshold = DATA.brand.freeShippingAt;
-
-    // header
-    $$('[data-cart-count]').forEach((el) => { el.textContent = String(count); });
-    const bagBtn = $('[data-open-cart]');
-    if (bagBtn) bagBtn.setAttribute('aria-label', 'Open cart, ' + count + (count === 1 ? ' item' : ' items'));
-
-    // drawer
-    const itemsEl = $('[data-cart-items]');
-    const emptyEl = $('[data-cart-empty]');
-    const footEl = $('[data-cart-foot]');
-    const shipEl = $('[data-cart-ship]');
-    if (itemsEl) {
-      itemsEl.innerHTML = cart.map(cartItemHTML).join('');
-      itemsEl.hidden = cart.length === 0;
-    }
-    if (emptyEl) emptyEl.hidden = cart.length !== 0;
-    if (footEl) footEl.hidden = cart.length === 0;
-    if (shipEl) {
-      shipEl.hidden = cart.length === 0;
-      if (cart.length) {
-        const remaining = Math.max(0, threshold - subtotal);
-        const pct = Math.min(100, Math.round((subtotal / threshold) * 100));
-        shipEl.innerHTML =
-          (remaining > 0
-            ? 'Add <strong>' + money(remaining) + '</strong> for complimentary express shipping.'
-            : '<strong>Complimentary express shipping included.</strong>') +
-          '<div class="ship-bar" role="presentation"><i style="width:' + pct + '%"></i></div>';
-      }
-    }
-    const subEl = $('[data-cart-subtotal]');
-    if (subEl) subEl.textContent = money(subtotal);
-
-    // checkout summary (if populated)
-    syncCheckoutSummary();
-  }
-
-  /* =====================================================================
-     Product quick view
-     ===================================================================== */
-  const quickview = $('#quickview');
-  let qvState = { id: null, qty: 1, imgIndex: 0 };
-
-  function openQuickview(id) {
-    const p = productsById.get(id);
-    if (!p || !quickview) return;
-    qvState = { id, qty: 1, imgIndex: 0 };
-    const content = $('[data-quickview-content]', quickview);
-    const thumbs = p.images
-      .map(
-        (src, i) =>
-          '<button type="button" data-qv-thumb="' + i + '"' + (i === 0 ? ' class="is-active"' : '') + ' aria-label="Show image ' + (i + 1) + ' of ' + p.images.length + '">' +
-          '<img src="' + esc(src) + '" width="1300" height="1021" alt="" loading="lazy"></button>'
-      )
-      .join('');
-    const details = p.details
-      .map((d) => '<div><dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>')
-      .join('');
-    content.innerHTML =
-      '<button class="icon-btn qv__close" type="button" data-close-quickview aria-label="Close product details">Close</button>' +
-      '<div class="qv__media">' +
-      '<div class="qv__main"><img data-qv-main src="' + esc(p.images[0]) + '" width="1300" height="1021" alt="' + esc(p.name) + ' — ' + esc(p.patternLong) + ' in hand-cut Edo Kiriko crystal."></div>' +
-      (p.images.length > 1 ? '<div class="qv__thumbs" role="group" aria-label="Product images">' + thumbs + '</div>' : '') +
-      '</div>' +
-      '<div class="qv__body">' +
-      '<h2 class="qv__title" id="qv-title">' + esc(p.name) + '</h2>' +
-      '<p class="qv__pattern">' + esc(p.pattern) + ' — ' + esc(p.patternLong) + '</p>' +
-      '<p class="qv__price">' + money(p.price) + ' <small>≈ ¥' + p.priceJpy.toLocaleString('en-US') + ' (tax included)</small></p>' +
-      '<p class="qv__desc">' + esc(p.description) + '</p>' +
-      '<dl class="qv__details">' + details + '</dl>' +
-      '<div class="qv__buy">' +
-      '<div class="qty" role="group" aria-label="Quantity">' +
-      '<button type="button" data-qv-minus aria-label="Decrease quantity">−</button>' +
-      '<span data-qv-qty aria-live="polite">1</span>' +
-      '<button type="button" data-qv-plus aria-label="Increase quantity">+</button>' +
-      '</div>' +
-      '<button class="btn btn--ink" type="button" data-qv-add>Add to cart</button>' +
-      '</div>' +
-      '<p class="qv__note">Ships from Tokyo in 5–7 working days, double-boxed and insured. Gift note available at checkout. USD price is an indicative conversion from the maker’s JPY retail price.</p>' +
-      '</div>';
-    if (typeof quickview.showModal === 'function') quickview.showModal();
-    else quickview.setAttribute('open', '');
-  }
-  function closeQuickview() {
-    if (!quickview) return;
-    if (typeof quickview.close === 'function' && quickview.open) quickview.close();
-    else quickview.removeAttribute('open');
-  }
-  function setQvQty(n) {
-    qvState.qty = Math.max(1, Math.min(99, n));
-    const el = $('[data-qv-qty]', quickview);
-    if (el) el.textContent = String(qvState.qty);
-  }
-  function setQvImage(i) {
-    const p = productsById.get(qvState.id);
-    if (!p) return;
-    qvState.imgIndex = Math.max(0, Math.min(p.images.length - 1, i));
-    const main = $('[data-qv-main]', quickview);
-    if (main) main.src = p.images[qvState.imgIndex];
-    $$('[data-qv-thumb]', quickview).forEach((btn) => {
-      btn.classList.toggle('is-active', Number(btn.dataset.qvThumb) === qvState.imgIndex);
-    });
-  }
-
-  function setupQuickview() {
-    if (!quickview) return;
-    quickview.addEventListener('click', (e) => {
-      if (e.target === quickview) { closeQuickview(); return; }
-      const thumb = e.target.closest('[data-qv-thumb]');
-      if (thumb) { setQvImage(Number(thumb.dataset.qvThumb)); return; }
-      if (e.target.closest('[data-qv-minus]')) { setQvQty(qvState.qty - 1); return; }
-      if (e.target.closest('[data-qv-plus]')) { setQvQty(qvState.qty + 1); return; }
-      if (e.target.closest('[data-close-quickview]')) { closeQuickview(); return; }
-      if (e.target.closest('[data-qv-add]')) {
-        const id = qvState.id;
-        const qty = qvState.qty;
-        closeQuickview();
-        if (id) addToCart(id, qty);
-      }
-    });
-  }
-
-  /* =====================================================================
-     Cart drawer
-     ===================================================================== */
-  const cartDialog = $('#cart-dialog');
-
-  function openCart() {
-    if (!cartDialog) return;
-    syncCart();
-    if (typeof cartDialog.showModal === 'function') cartDialog.showModal();
-    else cartDialog.setAttribute('open', '');
-  }
-  function closeCart() {
-    if (!cartDialog) return;
-    if (typeof cartDialog.close === 'function' && cartDialog.open) cartDialog.close();
-    else cartDialog.removeAttribute('open');
-  }
-
-  function setupCart() {
-    document.addEventListener('click', (e) => {
-      const opener = e.target.closest('[data-open-cart]');
-      if (opener) { openCart(); return; }
-      const addBtn = e.target.closest('[data-add-to-cart]');
-      if (addBtn) {
-        addToCart(addBtn.dataset.addToCart, 1);
-        const original = addBtn.textContent;
-        if (addBtn.classList.contains('card__add')) {
-          addBtn.textContent = 'Added ✓';
-          setTimeout(() => { addBtn.textContent = original === 'Added ✓' ? 'Add to cart' : original; }, 1400);
-        }
-        return;
-      }
-      const qv = e.target.closest('[data-quickview]');
-      if (qv) { openQuickview(qv.dataset.quickview); return; }
-      if (e.target.closest('[data-close-cart]')) {
-        const wasEmpty = !$('[data-cart-empty]')?.hidden;
-        closeCart();
-        if (wasEmpty) {
-          const collection = $('#collection');
-          if (collection) collection.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
-        }
-      }
-    });
-
-    if (cartDialog) {
-      cartDialog.addEventListener('click', (e) => {
-        if (e.target === cartDialog) { closeCart(); return; }
-        const row = e.target.closest('[data-cart-id]');
-        if (!row) return;
-        const id = row.dataset.cartId;
-        const item = cart.find((i) => i.id === id);
-        if (!item) return;
-        if (e.target.closest('[data-qty-inc]')) { setQty(id, item.qty + 1); return; }
-        if (e.target.closest('[data-qty-dec]')) { setQty(id, item.qty - 1); return; }
-        if (e.target.closest('[data-remove-item]')) { setQty(id, 0); return; }
-      });
-    }
-  }
-
-  /* =====================================================================
-     Demo checkout
-     ===================================================================== */
-  const checkoutDialog = $('#checkout-dialog');
-  const checkoutForm = $('[data-checkout-form]');
-  let lastOrderSummary = '';
-
-  function syncCheckoutSummary() {
-    const itemsEl = $('[data-checkout-items]');
-    if (!itemsEl) return;
-    if (!itemsEl.dataset.built) return;
-    itemsEl.innerHTML = cart
-      .map((i) => {
-        const p = productsById.get(i.id);
-        return '<div class="checkout__item"><span>' + esc(p.name) + '<small>Qty ' + i.qty + ' · ' + esc(p.pattern) + '</small></span><span>' + money(p.price * i.qty) + '</span></div>';
-      })
-      .join('');
-    const totalEl = $('[data-checkout-total]');
-    if (totalEl) totalEl.textContent = money(cartSubtotal());
-  }
-
-  function openCheckout() {
-    if (!checkoutDialog) return;
-    if (!cart.length) {
-      showToast('Your bag is empty — add a piece first.');
+  function bag(){
+    if(!cart.size){
+      panel('bag','Your bag',`<p>Your bag is empty.</p><a href="#collection" data-category="all" class="primary">Shop the collection ${arrow}</a>`);
       return;
     }
-    closeCart();
-    // reset view
-    const body = $('[data-checkout-body]', checkoutDialog);
-    const done = $('[data-checkout-done]', checkoutDialog);
-    const errorEl = $('[data-checkout-error]', checkoutDialog);
-    if (body) body.hidden = false;
-    if (done) done.hidden = true;
-    if (errorEl) errorEl.hidden = true;
-    if (checkoutForm) {
-      checkoutForm.reset();
-      $$('[aria-invalid="true"]', checkoutForm).forEach((el) => el.removeAttribute('aria-invalid'));
-    }
-    const itemsEl = $('[data-checkout-items]');
-    if (itemsEl) itemsEl.dataset.built = '1';
-    syncCheckoutSummary();
-    if (typeof checkoutDialog.showModal === 'function') checkoutDialog.showModal();
-    else checkoutDialog.setAttribute('open', '');
-    const first = checkoutForm && checkoutForm.querySelector('input');
-    if (first) setTimeout(() => first.focus(), 60);
-  }
-  function closeCheckout() {
-    if (!checkoutDialog) return;
-    if (typeof checkoutDialog.close === 'function' && checkoutDialog.open) checkoutDialog.close();
-    else checkoutDialog.removeAttribute('open');
-  }
-
-  function validateCheckout() {
-    if (!checkoutForm) return { ok: false, first: null, message: 'Form unavailable.' };
-    const fields = $$('input[required], select[required]', checkoutForm);
-    let firstInvalid = null;
-    let message = '';
-    fields.forEach((field) => {
-      field.removeAttribute('aria-invalid');
-      const val = field.value.trim();
-      let bad = !val;
-      let note = 'Please complete every required field.';
-      if (!bad && field.type === 'email') {
-        bad = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
-        note = 'Please enter a valid email address.';
-      }
-      if (bad) {
-        field.setAttribute('aria-invalid', 'true');
-        if (!firstInvalid) { firstInvalid = field; message = note; }
-      }
-    });
-    return { ok: !firstInvalid, first: firstInvalid, message };
-  }
-
-  function setupCheckout() {
-    document.addEventListener('click', (e) => {
-      if (e.target.closest('[data-open-checkout]')) { openCheckout(); return; }
-      if (e.target.closest('[data-close-checkout]')) { closeCheckout(); }
-    });
-    if (checkoutDialog) {
-      checkoutDialog.addEventListener('click', (e) => {
-        if (e.target === checkoutDialog) closeCheckout();
-      });
-    }
-    if (!checkoutForm) return;
-    checkoutForm.addEventListener('input', (e) => {
-      if (e.target && e.target.hasAttribute && e.target.hasAttribute('aria-invalid')) {
-        e.target.removeAttribute('aria-invalid');
-      }
-    });
-    checkoutForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const errorEl = $('[data-checkout-error]', checkoutForm.parentElement || checkoutDialog);
-      const result = validateCheckout();
-      if (!result.ok) {
-        if (errorEl) {
-          errorEl.textContent = result.message || 'Please check the highlighted fields.';
-          errorEl.hidden = false;
-        }
-        if (result.first) result.first.focus();
-        return;
-      }
-      if (errorEl) errorEl.hidden = true;
-      const name = (checkoutForm.elements.firstName.value + ' ' + checkoutForm.elements.lastName.value).trim();
-      const email = checkoutForm.elements.email.value.trim();
-      const total = cartSubtotal();
-      const count = cartCount();
-      const lines = cart
-        .map((i) => {
-          const p = productsById.get(i.id);
-          return i.qty + ' × ' + p.name + ' (' + money(p.price * i.qty) + ')';
-        })
-        .join(', ');
-      lastOrderSummary = 'A demo order for ' + name + ' (' + email + '): ' + lines + '. Total ' + money(total) + '.';
-
-      // write the demo order to local storage so the demo has a record
-      try {
-        const orders = JSON.parse(localStorage.getItem('hikari-demo-orders-v1') || '[]');
-        orders.push({ at: new Date().toISOString(), name, email, items: cart.map((i) => ({ ...i })), total, count });
-        localStorage.setItem('hikari-demo-orders-v1', JSON.stringify(orders.slice(-20)));
-      } catch (err) { /* ignore */ }
-
-      const done = $('[data-checkout-done]', checkoutDialog);
-      const body = $('[data-checkout-body]', checkoutDialog);
-      const summaryEl = $('[data-checkout-summary]', checkoutDialog);
-      if (summaryEl) summaryEl.textContent = lastOrderSummary;
-      if (body) body.hidden = true;
-      if (done) done.hidden = false;
-      cart = [];
-      saveCart();
-      syncCart();
-      const heading = $('.checkout__done h3', checkoutDialog);
-      if (heading) heading.focus && heading.focus();
-    });
-  }
-
-  /* =====================================================================
-     Mobile menu
-     ===================================================================== */
-  function setupMenu() {
-    const dialog = $('#menu-dialog');
-    if (!dialog) return;
-    const open = () => {
-      if (typeof dialog.showModal === 'function') dialog.showModal();
-      else dialog.setAttribute('open', '');
+    const rows=items().map(({p,n})=>`<article class="item" data-id="${p.id}">
+      <img src="${p.images[0]}" alt=""><div><div class="row"><strong>${esc(p.name)}</strong><span>${money(p.price*n)}</span></div>
+      <div class="row">${quantity(n)}<button class="remove">Remove</button></div></div></article>`).join('');
+    panel('bag','Your bag',`<div id="items">${rows}</div>${total()}<button class="primary" id="checkout-btn">Demo checkout ${arrow}</button><button class="textlink" id="continue">Continue browsing</button>`);
+    $('#items').onclick=e=>{
+      const btn=e.target.closest('button');
+      if(!btn)return;
+      const id=btn.closest('article').dataset.id;
+      if(btn.matches('.remove'))cart.delete(id);
+      else cart.set(id,cart.get(id)+Number(btn.dataset.step));
+      const pos=drawer.scrollTop;
+      save();bag();
+      drawer.scrollTop=pos;
+      $('#items [data-id="'+id+'"] [data-step="'+btn.dataset.step+'"]')?.focus({preventScroll:true});
     };
-    const close = () => {
-      if (typeof dialog.close === 'function' && dialog.open) dialog.close();
-      else dialog.removeAttribute('open');
-    };
-    $$('[data-open-menu]').forEach((btn) => btn.addEventListener('click', open));
-    $$('[data-close-menu]', dialog).forEach((btn) => btn.addEventListener('click', close));
-    $$('[data-menu-link]', dialog).forEach((link) => link.addEventListener('click', close));
-    dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
+    $('#continue').onclick=()=>drawer.close();
+    $('#checkout-btn').onclick=checkout;
   }
-
-  /* =====================================================================
-     Newsletter
-     ===================================================================== */
-  function setupNewsletter() {
-    const form = $('[data-newsletter]');
-    if (!form) return;
-    const input = $('input[type="email"]', form);
-    const msg = $('[data-newsletter-msg]', form);
-    form.addEventListener('submit', (e) => {
+  function checkout(){
+    panel('checkout','Checkout',$('#checkout').innerHTML);
+    $('#summary').innerHTML=items().map(({p,n})=>`<div class="row"><span>${esc(p.name)} × ${n}</span>${money(p.price*n)}</div>`).join('')+total();
+    $('#order').onsubmit=e=>{
       e.preventDefault();
-      const value = input ? input.value.trim() : '';
-      const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-      if (!ok) {
-        if (msg) { msg.textContent = 'Please enter a valid email address.'; msg.classList.add('is-error'); }
-        if (input) { input.setAttribute('aria-invalid', 'true'); input.focus(); }
-        return;
-      }
-      if (input) input.removeAttribute('aria-invalid');
-      if (msg) { msg.textContent = 'Thank you — you’re on the list. We’ll write rarely.'; msg.classList.remove('is-error'); }
-      form.reset();
-      const btn = $('button[type="submit"]', form);
-      if (btn) { btn.textContent = 'On the list'; btn.disabled = true; }
-    });
-    if (input) {
-      input.addEventListener('input', () => {
-        if (input.hasAttribute('aria-invalid')) input.removeAttribute('aria-invalid');
-        if (msg && msg.classList.contains('is-error')) { msg.textContent = ''; msg.classList.remove('is-error'); }
-      });
-    }
+      const input=$$('#order input').find(field=>!field.value.trim());
+      if(input){input.focus();input.setCustomValidity('Please fill in this field.');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return}
+      const receipt={date:new Date().toISOString(),items:Array.from(cart),subtotal:subtotal()};
+      try{
+        const history=JSON.parse(localStorage.getItem('hikari-v3-receipts')||'[]');
+        localStorage.setItem('hikari-v3-receipts',JSON.stringify([receipt,...history].slice(0,20)));
+      }catch{}
+      cart.clear();save();
+      panel('done','Thank you',`<p>Demo order complete. No payment was taken and nothing will be shipped.</p><a class="textlink" href="#collection">Back to the collection ${arrow}</a>`);
+    };
   }
-
-  /* =====================================================================
-     Init
-     ===================================================================== */
-  buildHeroCaustics();
-  renderFeatured();
-  setupHeroLight();
-  setupPatterns();
-  renderGrid();
-  setupFilters();
-  setupQuickview();
-  setupCart();
-  setupCheckout();
-  setupMenu();
-  setupNewsletter();
-  syncCart();
+  $('#letters').onsubmit=e=>{
+    e.preventDefault();e.target.reset();
+    $('#letters small').textContent='Signup preview complete. Your address was not saved.';
+  };
 })();

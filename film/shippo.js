@@ -1,11 +1,8 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-const root=document.documentElement, stage=document.querySelector('.film-stage');
+const stage=document.querySelector('.film-stage');
 const canvas=stage.querySelector('canvas'), hint=stage.querySelector('.film-controls span');
-root.classList.add('cinema');
-new IntersectionObserver(([entry])=>root.classList.toggle('in-film',entry.isIntersecting),
-  {rootMargin:'-65px 0px 0px'}).observe(stage);
 
 async function showCup(){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
@@ -50,6 +47,7 @@ async function showCup(){
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const decayTime=.30; // Seconds per e-fold of angular speed.
   let yaw=.28,pitch=.27,drag,frame=0;
+  let preset;
   let vx=0,vy=0,lastTime=0;
   function draw(){
     cup.rotation.set(pitch,yaw,0,'XYZ');
@@ -61,6 +59,7 @@ async function showCup(){
     if(Math.abs(pitch)===1.5)vy=0;
   }
   function stop(){
+    preset=null;
     vx=vy=0;
   }
   function schedule(){
@@ -68,7 +67,13 @@ async function showCup(){
   }
   function tick(now){
     frame=0;
-    if(reducedMotion.matches)stop();
+    if(preset){
+      const t=reducedMotion.matches?1:T.MathUtils.clamp((now-preset.start)/620,0,1);
+      const progress=1-Math.pow(1-t,4);
+      pitch=T.MathUtils.lerp(preset.pitch,preset.goal,progress);
+      yaw=preset.yaw+progress*preset.turn;
+      if(t===1)preset=null;
+    }else if(reducedMotion.matches)stop();
     // Integrate exponential drag exactly, even when frames are uneven.
     const dt=(now-lastTime)/1000;
     if(dt>0 && (vx||vy)){
@@ -81,7 +86,7 @@ async function showCup(){
       if(Math.hypot(vx,vy)<.02)stop();
     }
     draw();
-    if(vx||vy)schedule();
+    if(vx||vy||preset)schedule();
   }
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;
@@ -89,7 +94,7 @@ async function showCup(){
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
     camera.position.z=Math.max(5.5,4.15/camera.aspect);
-    camera.setViewOffset(w,h,w>750?-w*.09:0,w<=750?h*.064:0,w,h);
+    camera.setViewOffset(w,h,0,h*.035,w,h);
     draw();
   }
   resize();
@@ -129,7 +134,17 @@ async function showCup(){
     const delta={ArrowLeft:[-.2,0],ArrowRight:[.2,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[e.key];
     if(delta){e.preventDefault();stop();rotate(...delta);schedule()}
   };
-  hint.textContent='↔  Drag to rotate';
+  const views=document.querySelector('.views');
+  views.hidden=false;
+  views.onclick=e=>{
+    if(!e.target.matches('button'))return;
+    stop();
+    const goal=Number(e.target.dataset.pitch);
+    const turn=goal===.27?Math.atan2(Math.sin(.28-yaw),Math.cos(.28-yaw)):0;
+    preset={pitch,yaw,goal,turn,start:performance.now()};
+    schedule();
+  };
+  hint.textContent='Drag to rotate';
   stage.classList.add('ready');
 }
 showCup().catch(error=>{
